@@ -17,6 +17,12 @@ public class GrokCategorizacaoOptions
     public string ApiKey { get; init; } = string.Empty;
     public string Model { get; init; } = "grok-3-mini";
     public int MaxTokens { get; init; } = 512;
+
+    public string BaseUrl { get; init; } = "https://api.x.ai/";
+    public int AttemptTimeoutSeconds { get; init; } = 90;
+    public int TotalTimeoutSeconds { get; init; } = 300;
+    public int MaxRetryAttempts { get; init; } = 3;
+    public int SamplingDurationSeconds { get; init; } = 200;
 }
 
 /// <summary>

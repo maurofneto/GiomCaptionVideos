@@ -28,14 +28,15 @@ public static class ServiceCollectionExtensions
         // ambiente por requisição, não mais fixado num client específico.
         services.Configure<HeliconeOptions>(config.GetSection("Helicone"));
 
-        services.AddHttpClient("anthropic")
-            .AddStandardResilienceHandler(options =>
-            {
-                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
-                options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(200);
-                options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
-                options.RegistrarEventoDeRetryNoSpan("Claude");
-            });
+        var padrao = new ClaudeCategorizacaoOptions();
+        var secoes = new[] { "ClaudeCategorizacao", "ClaudeResumo", "ClaudeAgent", "ClaudeAvaliadorIA" };
+        services.AddHttpClient("anthropic", client =>
+        {
+            client.BaseAddress = ConfiguracaoHttpProvedor.BaseAddress(config, padrao.BaseUrl, secoes);
+        }).AddStandardResilienceHandler(options => ConfiguracaoHttpProvedor.AplicarResiliencia(
+            options, config,
+            new TimeoutsHttpPadrao(padrao.AttemptTimeoutSeconds, padrao.TotalTimeoutSeconds, padrao.MaxRetryAttempts, padrao.SamplingDurationSeconds),
+            aplicarPadrao: true, "Claude", secoes));
 
         return services;
     }

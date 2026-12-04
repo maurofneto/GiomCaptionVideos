@@ -6,6 +6,7 @@ using Giom.VideoManager.Domain.Exceptions;
 using Giom.VideoManager.Domain.Interfaces;
 using Giom.VideoManager.Domain.ValueObjects;
 using Giom.VideoManager.Infrastructure.Observabilidade;
+using Giom.VideoManager.Infrastructure.Resiliencia;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
@@ -17,6 +18,12 @@ public class ClaudeCategorizacaoOptions
     public string ApiKey { get; init; } = string.Empty;
     public string Model { get; init; } = "claude-haiku-4-5-20251001";
     public int MaxTokens { get; init; } = 512;
+
+    public string BaseUrl { get; init; } = "https://api.anthropic.com/";
+    public int AttemptTimeoutSeconds { get; init; } = 90;
+    public int TotalTimeoutSeconds { get; init; } = 300;
+    public int MaxRetryAttempts { get; init; } = 3;
+    public int SamplingDurationSeconds { get; init; } = 200;
 }
 
 /// <summary>
@@ -45,7 +52,10 @@ public class ClaudeCategorizacaoService : ICategorizacaoProvedorService
         _sessionContext = sessionContext;
         _tracingService = tracingService;
         _pricingService = pricingService;
-        _client = new AnthropicClient(_options.ApiKey, httpClientFactory.CreateClient("anthropic"));
+        var http = httpClientFactory.CreateClient("anthropic");
+        _client = new AnthropicClient(_options.ApiKey, http);
+        var baseUrl = string.IsNullOrWhiteSpace(_options.BaseUrl) ? new ClaudeCategorizacaoOptions().BaseUrl : _options.BaseUrl;
+        _client.ApiUrlFormat = ConfiguracaoHttpProvedor.FormatoApiAnthropic(baseUrl);
     }
 
     public async Task<IReadOnlyList<CategoriaTeologica>> ClassificarAsync(Video video, EtapaProvedorConfig config, CancellationToken ct = default)
