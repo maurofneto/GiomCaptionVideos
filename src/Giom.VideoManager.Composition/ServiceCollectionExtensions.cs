@@ -231,6 +231,12 @@ public static class ServiceCollectionExtensions
         services.AddClaudeCategorizacao(config);
         services.AddKeyedSingleton<ICategorizacaoProvedorService>("Claude", (sp, _) => sp.GetRequiredService<ClaudeCategorizacaoService>());
 
+        services.AddContextoTelemetria();
+        services.Configure<CircuitBreakerProvedorOptions>(config.GetSection("Categorizacao:CircuitBreaker"));
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<ICircuitBreakerProvedor, CircuitBreakerProvedor>();
+        services.TryAddSingleton<CadeiaProvedorExecutor>();
+
         services.AddSingleton<ICategorizacaoService, FallbackCategorizacaoService>();
         services.Decorate<ICategorizacaoService, TelemetriaCategorizacaoService>();
 

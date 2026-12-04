@@ -19,7 +19,8 @@ public sealed class ArquivoEtapaProvedorConfigService(IConfiguration config, Pro
     public Task<IReadOnlyList<EtapaProvedorConfig>> ObterCadeiaAsync(string channelId, string etapa, CancellationToken ct = default)
     {
         var chaveFallbackChain = etapa == "categorizacao" ? "Categorizacao:FallbackChain" : "Resumo:FallbackChain";
-        var cadeiaNomes = config.GetSection(chaveFallbackChain).Get<string[]>() ?? ["Claude", "Grok", "OpenAI"];
+        var padrao = etapa == "categorizacao" ? CadeiaArquivoPadrao.Categorizacao : CadeiaArquivoPadrao.Resumo;
+        var cadeiaNomes = config.GetSection(chaveFallbackChain).Get<string[]>() ?? padrao;
         var prompt = prompts.Load($"{etapa}.md");
         var usarObservabilidade = config.GetValue("Observabilidade:UsarPadrao", false);
 

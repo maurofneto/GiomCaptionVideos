@@ -11,6 +11,7 @@ public sealed class FallbackCategorizacaoService(
     IEtapaProvedorConfigService configService,
     IServiceProvider serviceProvider,
     ISessionContext sessionContext,
+    CadeiaProvedorExecutor executor,
     ILogger<FallbackCategorizacaoService> logger) : ICategorizacaoService
 {
     public async Task<IReadOnlyList<CategoriaTeologica>> ClassificarAsync(Video video, CancellationToken ct = default)
@@ -28,6 +29,6 @@ public sealed class FallbackCategorizacaoService(
             })))
             .ToList();
 
-        return await FallbackChain.Montar(elos).ExecutarAsync("categorizacao", logger, ct);
+        return await executor.ExecutarAsync("categorizacao", video.Id, elos, logger, ct);
     }
 }

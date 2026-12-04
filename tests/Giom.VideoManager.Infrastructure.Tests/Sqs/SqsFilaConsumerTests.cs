@@ -3,6 +3,7 @@ using System.Text.Json;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using Giom.VideoManager.Domain.Exceptions;
+using Giom.VideoManager.Infrastructure.Resiliencia;
 using Giom.VideoManager.Infrastructure.Sqs;
 using Giom.VideoManager.Testes.Comuns;
 using Microsoft.Extensions.Logging;
@@ -161,6 +162,33 @@ public class SqsFilaConsumerTests
         // Retry-After informado pelo provedor (ex: Anthropic RateLimits.RetryAfter) tem
         // prioridade sobre o delay padrão configurado.
         _sqs.Verify(s => s.ChangeMessageVisibilityAsync("https://sqs/fila-teste", "r1", 45, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Consumir_CadeiaEsgotadaComRateLimitNoInner_NaoApagaENaoVaiDiretoPraDlq()
+    {
+        ConfigurarFilaCom(NovaMensagem("a", "r1", tentativa: 1));
+
+        await _consumer.ConsumirAsync((_, _) => throw new CadeiaProvedorEsgotadaException(
+            "categorizacao", "vid-1", "Grok RateLimit → OpenAI CreditoInsuficiente",
+            new RateLimitExcedidoException("OpenAI.Categorizacao")));
+
+        _sqs.Verify(s => s.DeleteMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sqs.Verify(s => s.SendMessageAsync(It.IsAny<SendMessageRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sqs.Verify(s => s.ChangeMessageVisibilityAsync("https://sqs/fila-teste", "r1", 300, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Consumir_CadeiaEsgotadaComErroDeServidor_RetryCurtoSemDeletar()
+    {
+        ConfigurarFilaCom(NovaMensagem("a", "r1", tentativa: 1));
+
+        await _consumer.ConsumirAsync((_, _) => throw new CadeiaProvedorEsgotadaException(
+            "categorizacao", "vid-1", "Grok ServerError",
+            new HttpRequestException("500", null, HttpStatusCode.InternalServerError)));
+
+        _sqs.Verify(s => s.DeleteMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sqs.Verify(s => s.ChangeMessageVisibilityAsync("https://sqs/fila-teste", "r1", 10, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

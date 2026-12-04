@@ -25,7 +25,7 @@ public class TelemetriaCategorizacaoService(ICategorizacaoService inner, ITeleme
                 TokensEntrada: meta.TokensEntrada,
                 TokensSaida: meta.TokensSaida,
                 CustoEstimadoUsd: meta.CustoEstimadoUsd,
-                Detalhes: meta.Detalhes
+                Detalhes: MontarDetalhes(meta, sucesso: true)
             ), ct);
             return resultado;
         }
@@ -38,9 +38,20 @@ public class TelemetriaCategorizacaoService(ICategorizacaoService inner, ITeleme
                 TempoMs: stopwatch.ElapsedMilliseconds,
                 Sucesso: false,
                 Provedor: meta.Provedor,
-                Modelo: meta.Modelo
+                Modelo: meta.Modelo,
+                TokensEntrada: meta.TokensEntrada,
+                TokensSaida: meta.TokensSaida,
+                CustoEstimadoUsd: meta.CustoEstimadoUsd,
+                Detalhes: MontarDetalhes(meta, sucesso: false)
             ), ct);
             throw;
         }
     }
+
+    private static DetalhesTelemetriaCategorizacao MontarDetalhes(MetadadosTelemetria meta, bool sucesso) => new()
+    {
+        Vencedor = sucesso ? meta.Provedor : null,
+        DetalhesProvedor = meta.Detalhes,
+        Tentativas = meta.Tentativas.ToList()
+    };
 }
