@@ -121,9 +121,10 @@ public class YouTubeVideoSourceService(
         };
     }
 
-    private static VideoType DetectType(Google.Apis.YouTube.v3.Data.Video? detail)
+    // Null quando a API não devolveu detalhes do vídeo: tipo desconhecido, não "Upload" (que seria gravado como fato).
+    private static VideoType? DetectType(Google.Apis.YouTube.v3.Data.Video? detail)
     {
-        if (detail == null) return VideoType.Upload;
+        if (detail == null) return null;
 
         // Live: tem liveStreamingDetails com actualStartTime (transmissão já ocorrida)
         if (detail.LiveStreamingDetails?.ActualStartTimeDateTimeOffset != null)
