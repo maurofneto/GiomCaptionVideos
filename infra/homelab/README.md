@@ -49,6 +49,8 @@ migrations e deixa de publicar no ECS.
   rodada e erros na tabela `homelab_estado` do Supabase (`systemctl --user enable --now giom-estado.timer`)
 - Rodada à mão: `./rodar-pipeline.sh`; só o que já está na fila: `./rodar-pipeline.sh --so-etapas`
 - Fila: `python3 -I pendentes.py` e `python3 -I pendentes.py --dlq` (com a `fila` no ar)
+- DLQ: no fim de cada rodada, `estado.py` apaga as mensagens de vídeos já concluídos; o que sobra é
+  vídeo ainda com problema
 - Logs: `journalctl --user -u giom-pipeline` e `docker compose --profile pipeline logs <etapa>`
 - Aviso se a rodada não acontecer: `KUMA_PUSH_URL=...` no `.env`
 
