@@ -34,7 +34,7 @@ using var host = Host.CreateDefaultBuilder(args)
         var config = ctx.Configuration;
 
         services.AddPersistence(config);
-        services.AddCategorizacaoService(config); // Fallback Claude→Grok→OpenAI (Feature #101)
+        services.AddCategorizacaoService(config); // cadeia por canal (etapa_provedor_config); modo Arquivo: Grok→OpenAI→Claude→Kimi
         services.AddTelemetriaService(config);
         services.AddTracingService(config);
         services.AddObservabilidadeExterna(config);

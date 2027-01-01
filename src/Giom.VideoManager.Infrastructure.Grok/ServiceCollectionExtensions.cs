@@ -10,24 +10,22 @@ public static class ServiceCollectionExtensions
 {
     private sealed class GrokHttpClientMarker;
 
-    private static IServiceCollection AddGrokHttpClient(this IServiceCollection services)
+    private static IServiceCollection AddGrokHttpClient(this IServiceCollection services, IConfiguration config)
     {
         if (services.Any(d => d.ServiceType == typeof(GrokHttpClientMarker)))
             return services;
 
         services.AddSingleton<GrokHttpClientMarker>();
 
+        var padrao = new GrokCategorizacaoOptions();
+        var secoes = new[] { "GrokCategorizacao", "GrokResumo", "GrokAgent" };
         services.AddHttpClient("grok", client =>
         {
-            client.BaseAddress = new Uri("https://api.x.ai/");
-            client.Timeout = TimeSpan.FromMinutes(5);
-        }).AddStandardResilienceHandler(options =>
-        {
-            options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
-            options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(200);
-            options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
-            options.RegistrarEventoDeRetryNoSpan("Grok");
-        });
+            client.BaseAddress = ConfiguracaoHttpProvedor.BaseAddress(config, padrao.BaseUrl, secoes);
+        }).AddStandardResilienceHandler(options => ConfiguracaoHttpProvedor.AplicarResiliencia(
+            options, config,
+            new TimeoutsHttpPadrao(padrao.AttemptTimeoutSeconds, padrao.TotalTimeoutSeconds, padrao.MaxRetryAttempts, padrao.SamplingDurationSeconds),
+            aplicarPadrao: true, "Grok", secoes));
 
         return services;
     }
@@ -36,7 +34,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddGrokAgent(this IServiceCollection services, IConfiguration config)
     {
         services.AddPromptLoader();
-        services.AddGrokHttpClient();
+        services.AddGrokHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.AddOptions<GrokAgentOptions>()
@@ -49,7 +47,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddGrokSummary(this IServiceCollection services, IConfiguration config)
     {
-        services.AddGrokHttpClient();
+        services.AddGrokHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<GrokResumoOptions>(config.GetSection("GrokResumo"));
@@ -59,7 +57,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddGrokCategorizacao(this IServiceCollection services, IConfiguration config)
     {
-        services.AddGrokHttpClient();
+        services.AddGrokHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<GrokCategorizacaoOptions>(config.GetSection("GrokCategorizacao"));
