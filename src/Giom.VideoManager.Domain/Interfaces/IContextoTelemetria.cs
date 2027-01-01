@@ -1,3 +1,5 @@
+using Giom.VideoManager.Domain.ValueObjects;
+
 namespace Giom.VideoManager.Domain.Interfaces;
 
 /// <summary>
@@ -34,6 +36,13 @@ public class MetadadosTelemetria
     public int? TokensSaida { get; set; }
     public decimal? CustoEstimadoUsd { get; set; }
     public object? Detalhes { get; set; }
+
+    /// <summary>
+    /// Tentativas da cadeia no mesmo escopo. <see cref="IContextoTelemetria.Registrar"/> sobrescreve
+    /// o slot do provedor atual, mas não esta lista — o decorator grava o histórico inteiro em
+    /// <c>interacao_log.detalhes</c> sem migration.
+    /// </summary>
+    public List<TentativaCadeiaTelemetria> Tentativas { get; } = [];
 
     /// <summary>
     /// Id de rastreamento numa plataforma externa de observabilidade de LLM (ex.: Helicone) que

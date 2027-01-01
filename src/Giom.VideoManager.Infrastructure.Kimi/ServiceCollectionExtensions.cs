@@ -10,27 +10,24 @@ public static class ServiceCollectionExtensions
 {
     private sealed class KimiHttpClientMarker;
 
-    private static IServiceCollection AddKimiHttpClient(this IServiceCollection services)
+    private static IServiceCollection AddKimiHttpClient(this IServiceCollection services, IConfiguration config)
     {
         if (services.Any(d => d.ServiceType == typeof(KimiHttpClientMarker)))
             return services;
 
         services.AddSingleton<KimiHttpClientMarker>();
 
-        // "Thinking" sempre ligado (platform.kimi.ai/docs/guide/kimi-k3-quickstart) — latência
-        // de primeiro token maior que os outros provedores, por isso o mesmo timeout folgado do
-        // GrokHttpClient (90s por tentativa, 5min total).
+        // "Thinking" sempre ligado — o default da options (90s por tentativa, 5min total) cobre
+        // a latência de primeiro token. Kimi não passa pelo Helicone.
+        var padrao = new KimiCategorizacaoOptions();
+        var secoes = new[] { "KimiCategorizacao", "KimiResumo", "KimiAgent" };
         services.AddHttpClient("kimi", client =>
         {
-            client.BaseAddress = new Uri("https://api.moonshot.ai/");
-            client.Timeout = TimeSpan.FromMinutes(5);
-        }).AddStandardResilienceHandler(options =>
-        {
-            options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
-            options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(200);
-            options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
-            options.RegistrarEventoDeRetryNoSpan("Kimi");
-        });
+            client.BaseAddress = ConfiguracaoHttpProvedor.BaseAddress(config, padrao.BaseUrl, secoes);
+        }).AddStandardResilienceHandler(options => ConfiguracaoHttpProvedor.AplicarResiliencia(
+            options, config,
+            new TimeoutsHttpPadrao(padrao.AttemptTimeoutSeconds, padrao.TotalTimeoutSeconds, padrao.MaxRetryAttempts, padrao.SamplingDurationSeconds),
+            aplicarPadrao: true, "Kimi", secoes));
 
         return services;
     }
@@ -38,7 +35,7 @@ public static class ServiceCollectionExtensions
     /// <summary>Registra o tipo concreto (não a interface) — a Composition decide como este elo entra na cadeia de fallback (US #124).</summary>
     public static IServiceCollection AddKimiSummary(this IServiceCollection services, IConfiguration config)
     {
-        services.AddKimiHttpClient();
+        services.AddKimiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<KimiResumoOptions>(config.GetSection("KimiResumo"));
@@ -48,7 +45,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddKimiCategorizacao(this IServiceCollection services, IConfiguration config)
     {
-        services.AddKimiHttpClient();
+        services.AddKimiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<KimiCategorizacaoOptions>(config.GetSection("KimiCategorizacao"));
@@ -60,7 +57,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddKimiAgent(this IServiceCollection services, IConfiguration config)
     {
         services.AddPromptLoader();
-        services.AddKimiHttpClient();
+        services.AddKimiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.AddOptions<KimiAgentOptions>()

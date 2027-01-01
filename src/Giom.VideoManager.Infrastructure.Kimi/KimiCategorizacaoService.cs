@@ -23,6 +23,12 @@ public class KimiCategorizacaoOptions
     // KimiAgentService/comparativo Claude x Grok x Kimi x OpenAI de 2026-07-20, categorização
     // do Kimi retornando 0 categorias mesmo com o resumo de entrada normal).
     public int MaxTokens { get; init; } = 2048;
+
+    public string BaseUrl { get; init; } = "https://api.moonshot.ai/";
+    public int AttemptTimeoutSeconds { get; init; } = 90;
+    public int TotalTimeoutSeconds { get; init; } = 300;
+    public int MaxRetryAttempts { get; init; } = 3;
+    public int SamplingDurationSeconds { get; init; } = 200;
 }
 
 /// <summary>

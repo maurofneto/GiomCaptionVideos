@@ -14,18 +14,24 @@ public static class ServiceCollectionExtensions
     /// Idempotente — chamado tanto por AddOpenAiEmbedding quanto por AddOpenAiSummary/
     /// AddOpenAiCategorizacao (Feature #101), que podem coexistir sem colisão de registro.
     /// </summary>
-    private static IServiceCollection AddOpenAiHttpClient(this IServiceCollection services)
+    private static IServiceCollection AddOpenAiHttpClient(this IServiceCollection services, IConfiguration config)
     {
         if (services.Any(d => d.ServiceType == typeof(OpenAiHttpClientMarker)))
             return services;
 
         services.AddSingleton<OpenAiHttpClientMarker>();
 
+        // Sem chaves de timeout na config, o handler padrão permanece (embedding/agent não mudam).
+        // O worker de categorização define Attempt/Total no appsettings.
+        var padrao = new OpenAiCategorizacaoOptions();
+        var secoes = new[] { "OpenAiCategorizacao", "OpenAiResumo", "OpenAiAgent", "OpenAiEmbedding" };
         services.AddHttpClient("openai", client =>
         {
-            client.BaseAddress = new Uri("https://api.openai.com/");
-            client.Timeout = TimeSpan.FromMinutes(5);
-        }).AddStandardResilienceHandler(options => options.RegistrarEventoDeRetryNoSpan("OpenAI"));
+            client.BaseAddress = ConfiguracaoHttpProvedor.BaseAddress(config, padrao.BaseUrl, secoes);
+        }).AddStandardResilienceHandler(options => ConfiguracaoHttpProvedor.AplicarResiliencia(
+            options, config,
+            new TimeoutsHttpPadrao(padrao.AttemptTimeoutSeconds, padrao.TotalTimeoutSeconds, padrao.MaxRetryAttempts, padrao.SamplingDurationSeconds),
+            aplicarPadrao: false, "OpenAI", secoes));
 
         return services;
     }
@@ -38,7 +44,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddOpenAiEmbedding(this IServiceCollection services, IConfiguration config)
     {
         services.Configure<OpenAiEmbeddingOptions>(config.GetSection("OpenAiEmbedding"));
-        services.AddOpenAiHttpClient();
+        services.AddOpenAiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSingleton<OpenAIEmbeddingService>();
         return services;
@@ -48,7 +54,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddOpenAiAgent(this IServiceCollection services, IConfiguration config)
     {
         services.AddPromptLoader();
-        services.AddOpenAiHttpClient();
+        services.AddOpenAiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.AddOptions<OpenAiAgentOptions>()
@@ -61,7 +67,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddOpenAiSummary(this IServiceCollection services, IConfiguration config)
     {
-        services.AddOpenAiHttpClient();
+        services.AddOpenAiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<OpenAiResumoOptions>(config.GetSection("OpenAiResumo"));
@@ -71,7 +77,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddOpenAiCategorizacao(this IServiceCollection services, IConfiguration config)
     {
-        services.AddOpenAiHttpClient();
+        services.AddOpenAiHttpClient(config);
         services.AddContextoTelemetria();
         services.AddSessionContext();
         services.Configure<OpenAiCategorizacaoOptions>(config.GetSection("OpenAiCategorizacao"));
