@@ -121,14 +121,17 @@ public class SupabaseVideoRepository : IVideoRepository
         bool? relevante = null, string? status = null,
         TranscricaoDto? transcricao = null, ResumoDto? resumo = null,
         List<CategoriaDto>? categoria_teologica = null,
-        List<VideoChunkIndexDto>? video_chunk = null)
+        List<VideoChunkIndexDto>? video_chunk = null,
+        string? tipo = null)
     {
         // Texto vazio vira null (e o JSON omite): um Video só com Id e Status não apaga o título já gravado.
+        // tipo null também não vai no payload — reprocessar um vídeo lido do banco (Type desconhecido) não apaga o tipo gravado.
         public static VideoDto From(Video v) => new(v.Id, NullIfEmpty(v.Title), NullIfEmpty(v.Description),
             NullIfEmpty(v.ChannelId), NullIfEmpty(v.ChannelTitle), NullIfEmpty(v.PlaylistId), NullIfEmpty(v.Length),
             NullIfEmpty(v.PrivacyStatus), v.UploadedAt, v.ProcessedAt,
             v.Relevante,
-            v.Status?.ToString().ToLowerInvariant());
+            v.Status?.ToString().ToLowerInvariant(),
+            tipo: v.Type?.ToString().ToLowerInvariant());
 
         private static string? NullIfEmpty(string value) => string.IsNullOrEmpty(value) ? null : value;
 
@@ -140,6 +143,7 @@ public class SupabaseVideoRepository : IVideoRepository
             PrivacyStatus = privacy_status ?? "", UploadedAt = uploaded_at, ProcessedAt = processed_at,
             Relevante = relevante,
             Status = Enum.TryParse<VideoStatus>(status, ignoreCase: true, out var st) ? st : null,
+            Type = Enum.TryParse<VideoType>(tipo, ignoreCase: true, out var t) ? t : null,
             Transcricao = transcricao?.ToDomain(),
             Resumo = resumo?.ToDomain(),
             Categorias = categoria_teologica?

@@ -12,7 +12,8 @@ public class Video
     public string PlaylistId { get; set; } = string.Empty;
     public string Length { get; set; } = string.Empty;
     public string PrivacyStatus { get; set; } = string.Empty;
-    public VideoType Type { get; set; } = VideoType.Upload;
+    /// <summary>Null = desconhecido (vídeo lido do banco antes de o tipo ser gravado). Não assumir Upload.</summary>
+    public VideoType? Type { get; set; }
     public Transmissao Transmissao { get; set; } = Transmissao.Nenhuma;
 
     /// <summary>Veredito da regra de relevância do canal na última vez que o vídeo foi visitado; null = ainda não avaliado.</summary>
