@@ -9,8 +9,15 @@ flock -n 9 || { echo "Já existe uma rodada ou atualização em andamento."; exi
 dc() { docker compose --profile pipeline "$@"; }
 pendentes() { python3 -I pendentes.py; } # mensagens em todas as filas, menos as DLQ
 etapas=(transcricao resumo categorizacao embedding orquestracao)
-# Para só o pipeline; o bot nunca é tocado aqui.
-trap 'dc stop "${etapas[@]}" fila >/dev/null 2>&1 || true' EXIT
+inicio=$(date -u +%Y-%m-%dT%H:%M:%SZ) n=0
+encerrar() {
+  local codigo=$?
+  # Com a fila ainda no ar, para contar o que sobrou. O painel nunca derruba a rodada.
+  python3 -I estado.py --rodada "$inicio" "$codigo" "$n" || echo "Não gravei o estado para o painel."
+  # Para só o pipeline; o bot nunca é tocado aqui.
+  dc stop "${etapas[@]}" fila >/dev/null 2>&1 || true
+}
+trap encerrar EXIT
 
 dc up -d --no-build fila
 for _ in $(seq 20); do pendentes >/dev/null 2>&1 && break; sleep 1; done

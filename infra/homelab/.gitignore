@@ -2,3 +2,5 @@ segredos/
 .env
 .publicado
 .rodando.lock
+.estado.json*
+.estado.lock

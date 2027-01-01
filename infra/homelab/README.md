@@ -45,6 +45,8 @@ migrations e deixa de publicar no ECS.
 
 ## Operação
 
+- Painel Giom: `giom-estado.timer` roda `estado.py` a cada 5 minutos e grava serviços, filas, última
+  rodada e erros na tabela `homelab_estado` do Supabase (`systemctl --user enable --now giom-estado.timer`)
 - Rodada à mão: `./rodar-pipeline.sh`; só o que já está na fila: `./rodar-pipeline.sh --so-etapas`
 - Fila: `python3 -I pendentes.py` e `python3 -I pendentes.py --dlq` (com a `fila` no ar)
 - Logs: `journalctl --user -u giom-pipeline` e `docker compose --profile pipeline logs <etapa>`
