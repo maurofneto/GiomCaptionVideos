@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] && { set -a; . ./.env; set +a; }
 exec 9>.rodando.lock
-flock -n 9 || { echo "Já existe uma rodada ou atualização em andamento."; exit 0; }
+# Espera em vez de desistir: o timer do atualizar.sh dispara no mesmo segundo (08:00 UTC).
+flock -w 900 9 || { echo "A trava não liberou em 15 minutos; rodada não executada."; exit 1; }
 
 dc() { docker compose --profile pipeline "$@"; }
 pendentes() { python3 -I pendentes.py; } # mensagens em todas as filas, menos as DLQ
