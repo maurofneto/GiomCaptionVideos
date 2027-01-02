@@ -1,0 +1,9 @@
+[Unit]
+Description=Timóteo IA: Publica a master com CI verde
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

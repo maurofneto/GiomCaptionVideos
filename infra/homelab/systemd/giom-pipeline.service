@@ -1,0 +1,7 @@
+[Unit]
+Description=Timóteo IA: Rodada diária do pipeline
+
+[Service]
+Type=oneshot
+ExecStart=%h/opt/giom/infra/homelab/rodar-pipeline.sh
+TimeoutStartSec=4h

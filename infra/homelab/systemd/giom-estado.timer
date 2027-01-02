@@ -1,0 +1,8 @@
+[Unit]
+Description=Timóteo IA: Grava o estado para o Painel Giom
+
+[Timer]
+OnCalendar=*:2/5
+
+[Install]
+WantedBy=timers.target

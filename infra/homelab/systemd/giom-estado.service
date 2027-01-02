@@ -1,0 +1,7 @@
+[Unit]
+Description=Timóteo IA: Grava o estado para o Painel Giom
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/opt/giom/infra/homelab/estado.py
+TimeoutStartSec=3min

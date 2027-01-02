@@ -1,0 +1,115 @@
+# Timóteo IA no homelab. Ver README.md.
+#
+# - bot: sempre ligado.
+# - profile "pipeline": fila + etapas. Só roda durante rodar-pipeline.sh (timer diário) e sai sozinho.
+#
+# Segredos: segredos/*.json, montados como appsettings.Production.json (arquivo opcional que todos os
+# workers já leem). Por isso Secrets:Provider=Configuration e nenhum acesso ao SSM.
+name: giom
+
+x-worker: &worker
+  restart: "no"
+  profiles: [pipeline]
+  networks: [giom]
+  mem_limit: 512m
+  depends_on: [fila]
+  logging: &log
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-env-fila: &env-fila
+  Secrets__Provider: Configuration
+  # O AWS SDK lê esta variável e manda as chamadas de SQS pra fila local. As credenciais são
+  # fictícias: a fila local não valida, mas o SDK exige que existam.
+  AWS_ENDPOINT_URL_SQS: http://fila:9324
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+
+services:
+  bot:
+    image: giom/agenteinstituto:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.AgenteInstituto.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    restart: unless-stopped
+    networks: [giom]
+    mem_limit: 512m
+    environment:
+      Secrets__Provider: Configuration
+    volumes:
+      - ${GIOM_SEGREDOS:-./segredos}/agenteinstituto.json:/app/appsettings.Production.json:ro
+    logging: *log
+
+  fila:
+    image: softwaremill/elasticmq-native:1.7.1
+    profiles: [pipeline]
+    restart: "no"
+    networks: [giom]
+    mem_limit: 256m
+    user: "0:0" # o volume nasce do root; a porta só existe em 127.0.0.1
+    ports: ["127.0.0.1:9324:9324"] # só para o pendentes.py contar as mensagens
+    volumes:
+      - fila:/data
+      - ./elasticmq.conf:/opt/elasticmq.conf:ro
+    logging: *log
+
+  ingestao:
+    <<: *worker
+    image: giom/ingestao:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Ingestao.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    environment: *env-fila
+    volumes:
+      - ${GIOM_SEGREDOS:-./segredos}/canais.json:/app/appsettings.Production.json:ro
+
+  transcricao:
+    <<: *worker
+    image: giom/transcricao:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Transcricao.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    mem_limit: 1g # ffmpeg/yt-dlp
+    environment:
+      <<: *env-fila
+      FilaTranscricao__Sqs__IdleGracePeriodSeconds: "600"
+    volumes:
+      - ${GIOM_SEGREDOS:-./segredos}/transcricao.json:/app/appsettings.Production.json:ro
+
+  # As etapas abaixo esperam a transcrição de um culto inteiro, por isso a folga maior.
+  resumo:
+    <<: *worker
+    image: giom/resumo:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Resumo.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    environment:
+      <<: *env-fila
+      FilaResumo__Sqs__IdleGracePeriodSeconds: "2400"
+    volumes: &segredos-pipeline
+      - ${GIOM_SEGREDOS:-./segredos}/pipeline.json:/app/appsettings.Production.json:ro
+
+  categorizacao:
+    <<: *worker
+    image: giom/categorizacao:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Categorizacao.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    environment:
+      <<: *env-fila
+      FilaCategorizacao__Sqs__IdleGracePeriodSeconds: "2400"
+    volumes: *segredos-pipeline
+
+  embedding:
+    <<: *worker
+    image: giom/embedding:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Embedding.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    environment:
+      <<: *env-fila
+      FilaEmbedding__Sqs__IdleGracePeriodSeconds: "2400"
+    volumes: *segredos-pipeline
+
+  orquestracao:
+    <<: *worker
+    image: giom/orquestracao:${GIOM_TAG:-local}
+    build: { context: ../.., dockerfile: src/Giom.VideoManager.Orquestracao.Worker/Dockerfile, args: { BUILD_ID: "${GIOM_TAG:-local}" } }
+    environment:
+      <<: *env-fila
+      FilaEtapaConcluida__Sqs__IdleGracePeriodSeconds: "2400"
+    volumes: *segredos-pipeline
+
+networks:
+  giom:
+
+volumes:
+  fila:
