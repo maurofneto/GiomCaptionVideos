@@ -8,7 +8,8 @@ name: CI/CD
 # AWS por OIDC (sem access key) — ver infra/github-oidc/README.md.
 #
 # Interruptor: se a variável de repositório DEPLOY_ENABLED não for 'true', só roda o gate de
-# build/testes (útil para pausar deploys). A página web/reconexao tem workflow próprio
+# build/testes (útil para pausar deploys). Com DEPLOY_AWS='false', as migrations seguem e só o deploy
+# no ECS é pulado (prod roda no homelab, ver infra/homelab/README.md). A página web/reconexao tem workflow próprio
 # (reconexao.yml): mudança só em web/** não builda o .NET nem aplica migration por aqui. Mudança em
 # supabase/** continua disparando este workflow, que é quem aplica as migrations.
 
@@ -85,7 +86,7 @@ jobs:
   deploy:
     name: Deploy — ${{ matrix.name }}
     needs: migrations
-    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' && vars.DEPLOY_AWS != 'false'
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'master' && 'prod' || 'dev' }}
     permissions:
@@ -141,7 +142,7 @@ jobs:
   deploy-bot:
     name: Deploy — bot (reinício)
     needs: deploy
-    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' && vars.DEPLOY_AWS != 'false'
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'master' && 'prod' || 'dev' }}
     permissions:

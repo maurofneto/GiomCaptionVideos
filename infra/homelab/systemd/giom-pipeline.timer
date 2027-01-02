@@ -1,0 +1,9 @@
+[Unit]
+Description=Timóteo IA: Rodada diária do pipeline
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

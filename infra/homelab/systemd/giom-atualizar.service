@@ -1,0 +1,7 @@
+[Unit]
+Description=Timóteo IA: Publica a master com CI verde
+
+[Service]
+Type=oneshot
+ExecStart=%h/opt/giom/infra/homelab/atualizar.sh
+TimeoutStartSec=2h
