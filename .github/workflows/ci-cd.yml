@@ -65,7 +65,8 @@ jobs:
 
       - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          # Fixa: a CLI 3 passou a mirar o banco local por padrão no db push (falhou em 02/01/2027).
+          version: 2.122.0
 
       # Migrations + Edge Functions ANTES do deploy da imagem: código novo que depende de schema
       # novo não deve subir antes do schema existir. `supabase db push` só aplica o que ainda
